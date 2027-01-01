@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
@@ -17,6 +20,10 @@ import reminderRoutes from './routes/reminderRoutes.js';
 import supportRoutes from './routes/supportRoutes.js';
 import tripRoutes from './routes/tripRoutes.js';
 import ApiError from './utils/ApiError.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const clientDist = path.resolve(__dirname, '../../client/dist');
+const clientIndex = path.join(clientDist, 'index.html');
 
 export const app = express();
 
@@ -74,6 +81,18 @@ app.use('/api/destinations', destinationRoutes);
 app.use('/api/support', supportRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/cron', cronRoutes);
+
+// Serve the built client from the same service when client/dist exists.
+if (fs.existsSync(clientIndex)) {
+  app.use(express.static(clientDist));
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' || req.path.startsWith('/api')) {
+      next();
+      return;
+    }
+    res.sendFile(clientIndex);
+  });
+}
 
 app.use(notFoundHandler);
 app.use(errorHandler);
